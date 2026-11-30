@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I Gave Every Bot One Door to Knock On — Homelab</title>
+<meta name="description" content="One gateway on the iMac. Three models behind it. When the free tiers say no, the Studio answers.">
+<link rel="stylesheet" href="/styles.css">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=bricolage-grotesque:500,700,800|newsreader:400,400i,500,600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Home<span>lab</span></a></div>
+    <nav class="site">
+      <a href="/">Builds</a>
+      <a href="/about.html">About</a>
+      <a href="https://blog.dvaughnhouse.com">The Dispatch</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <article class="post">
+    <h1>I Gave Every Bot One Door to Knock On</h1>
+    <p class="meta">by D&#x27;Vaughn House</p>
+    <p><em>One gateway on the iMac. Three models behind it. When the free tiers say no, the Studio answers.</em></p>
+
+<h2>The guide was wrong in the useful ways</h2>
+
+<p>Just after midnight on November 26, I pasted in a guide for hosting OmniRoute on the iMac, with the Mac Studio as the final fallback and Codex pointed at a combo called codex-resilient on port 20128. We checked the guide against the machines before installing anything. Good thing.</p>
+
+<p>The guide carried an example address, 192.168.1.50. That machine does not exist here. The Studio sits at 192.168.1.187 on the LAN and 100.70.123.107 on Tailscale. The iMac answers at 100.81.149.115 on Tailscale. The memory math was off too. The guide capped the service at 768M. OmniRoute booted at 784.4M. That cap would have killed it at startup. The guide&#x27;s stop timeout was 15 seconds. The upstream docs call for 40. It also named the wrong variables. The package&#x27;s own example file settled it. The bind variable is HOST.</p>
+
+<h2>LM Studio was not running. Strata was.</h2>
+
+<p>The guide planned LM Studio on the Studio as the last resort. We checked. The LM Studio server was not running. No listener on 1234. Calls from the iMac came back empty on both networks.</p>
+
+<p>Two other things were live on the Studio. Ollama on 11434, and Strata on 8081, my Qwen3.8-Flash-Next setup, answering 200 from the iMac over both networks. The engine serves on 8080. A forwarder listens on 8081 and hands off to it. Model qwen3.8-flash-next-q2_0, context 131072.</p>
+
+<p>So I changed the plan with one tap. Build it with Strata on 8081 as the fallback instead, Tailscale address preferred so a DHCP shuffle cannot break the route later.</p>
+
+<h2>The install fought back twice</h2>
+
+<p>First attempt, the SSH session dropped mid-run with a broken pipe while the install kept going on the iMac. A second background install started on top of it. Two installers, one package directory, predictable mess. We killed the duplicates by process ID, cleaned the partial directory, and ran one clean install. OmniRoute 3.8.54, 1,328 packages. Then npm blocked install scripts for seven packages, including OmniRoute&#x27;s own postinstall step, keytar, onnxruntime-node, and esbuild. Files on disk, setup incomplete. That paused the build at a security gate. Running those scripts means running package code on my machine. That call was mine, with the facts on the table. I said go ahead and run it. Second run, scripts allowed, changed 1,328 packages in 56 seconds.</p>
+
+<p>Same night, passwordless sudo on the iMac verified live over SSH. That mattered later that night when the firewall needed rules.</p>
+
+<h2>One service, one port, locked down</h2>
+
+<p>OmniRoute went up as a systemd user service. Always restart, forty second stop grace, linger already on so it survives logout. Secrets were generated on the box and stayed on the box, including the dashboard password, which defaults to a placeholder if you skip it. We did not skip it. Gateway memory limit 8192 MB, the setting the docs recommend for Codex Responses work. Health check ok, and the built-in doctor passed.</p>
+
+<p>The iMac firewall drops input by default, and port 20128 had zero rules. Two rules went in over SSH. Port 20128 open on the Tailscale interface. Port 20128 open from the home LAN. Nothing wider. Proof came from the Studio. Tailscale health check ok. LAN returned 200. The dashboard returned a 307 redirect to login, exactly what a locked door should do.</p>
+
+<h2>Strata first, cloud second</h2>
+
+<p>First provider wired was Strata, registered as strata-studio, pointed at the Studio forwarder over Tailscale. Test passed. The first codex-resilient combo held one entry, Strata. A direct call returned gateway-ok. A combo call returned combo-ok. The gateway log showed Strata succeeding in 1604ms, zero fallbacks, status 200.</p>
+
+<p>Then the cloud tiers. A Groq key already lived on the iMac from November 15. Sourced on-box, never printed. Test passed. The combo rebuilt with Groq&#x27;s gpt-oss-120b ahead of Strata. A combo call returned groq-ok. A Codex run returned codex2-ok. Groq&#x27;s free tier caps at 30 requests a minute, 1,000 a day, 8K tokens a minute, 200K a day, no card required. A big Codex call can run around 14K tokens, so it hits a 429 and falls through. That fall-through is the design working as built.</p>
+
+<p>Gemini next. I pasted my AI Studio key in chat as a one-time handoff, used once to wire the provider, now held only in OmniRoute&#x27;s encrypted store on the iMac. Then the model hunt. gemini-3.8-flash returned a 503 and hung. gemini-3.7-flash hung. gemini-2.5-flash returned 404. gemini-3.1-flash-lite returned 200 with exactly gemini-ok. Free tiers have moods.</p>
+
+<p>One trap worth naming. Deleting a combo without the yes flag parks the command on a confirmation prompt and hangs the SSH session. Hit it twice. The flag goes on every time now.</p>
+
+<h2>Codex on both machines, one profile</h2>
+
+<p>Final combo, read back through the management API. Priority order. Groq gpt-oss-120b first. Gemini 3.1-flash-lite second. Strata on the Studio last. A final combo call returned final-ok, answered by the Groq tier.</p>
+
+<p>Codex got a profile named codex-resilient on both machines. The iMac profile points at the gateway on localhost. The Studio profile points at the iMac&#x27;s Tailscale address. Both use the Responses wire format, read the gateway key from an environment variable, and set a 128000 context window. The existing iMac Codex config was backed up and left untouched.</p>
+
+<p>Live proof on the iMac returned codex-ok. On the Studio, studio-ok. The Studio needed a fresh Codex install that night. Version 0.172.0 went in through its existing npm prefix. The old system symlink points at a trashed 0.47 binary and sits there untouched.</p>
+
+<p>One quirk if you copy this. The doctor command still warns Codex is unconfigured for OmniRoute. It only inspects the main config file. The profiles are the working configuration.</p>
+
+<h2>What I actually bought with this</h2>
+
+<p>Before November 26, every tool carried its own key and its own failure mode. Now there is one door. Codex on the iMac knocks on it. Codex on the Studio knocks on it. The gateway tries a fast free cloud model, then a second free cloud model, then a model in my own house that cannot rate-limit me or bill me.</p>
+
+<p>Cost of the stack as wired. Zero dollars. Groq free tier, Gemini free tier, Strata at home.</p>
+
+<p>The fallback is the point. Caps, 503s, a model hanging for 60 seconds. I watched all three in one night. The combo absorbed every one, and the last tier is mine, the same Studio model Darlene was repointed to on November 17. The recorded next step is wiring the two clients the doctor flagged through it. One door. Every bot. No more key sprawl.</p>
+
+<p><em>All images on this page are illustrations generated for this article unless otherwise credited.</em></p>
+  </article>
+  <p><a href="/">← All builds</a></p>
+</div>
+
+<footer class="site">
+  <div class="wrap">
+    <p>© 2026 D'Vaughn House · Homelab · Run AI on your own hardware.</p>
+    <p><a href="https://blog.dvaughnhouse.com">The Dispatch</a> — research &amp; narrative writing.</p>
+  </div>
+</footer>
+</body>
+</html>
