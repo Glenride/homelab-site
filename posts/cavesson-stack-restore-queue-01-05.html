@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Orders Later, the Vault Runs Under gVisor — Homelab</title>
+<meta name="description" content="Cavesson was dead since the November 23 reboot and my status record said fine. Five orders later the vault runs under gVisor, overlay-only, verified live. Ship waits on my password, a test key, and a merge call.">
+<link rel="stylesheet" href="/styles.css">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=bricolage-grotesque:500,700,800|newsreader:400,400i,500,600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Home<span>lab</span></a></div>
+    <nav class="site">
+      <a href="/">Builds</a>
+      <a href="/about.html">About</a>
+      <a href="https://blog.dvaughnhouse.com">The Dispatch</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <article class="post">
+    <h1>Five Orders Later, the Vault Runs Under gVisor</h1>
+    <p class="meta">by D&#x27;Vaughn House</p>
+    <p><em>On November 26 I ran the first check in the Cavesson queue. The tests passed. The vault had been dead since the November 23 reboot. By the end of that day all five orders were done and verified live. The ship still waits on three calls only I can make.</em></p>
+
+<p>Cavesson is my agent harness brand. The tagline is simple. Your data stays home. The harness runs my agent work locally, builder and critic and verifier, with models on the Mac Studio. The vault holds house rules for what an agent can spend, sign, and hire. Public pages live at <a href="https://cavesson.dvaughnhouse.com">cavesson.dvaughnhouse.com</a>. The vault lives on the iMac.</p>
+
+<h2>The check that found a dead vault</h2>
+
+<p>November 26, about 01:10 in the morning, I tapped run order 01 now. Freebuff is interactive only, so Janine ran the order directly over SSH on my tap. Read-only. No edits.</p>
+
+<p>The code side came back clean. Suite 126 of 126 passing, 23.052 seconds. Four closed gaps checked out in code and files.</p>
+
+<p>Then the live side told another story. The health check returned 000. Nothing answered on port 8931. Every Cavesson unit sat inactive, down since the iMac rebooted on November 23 at about 15:16. The units were never set to come back at boot. That gap was G12. The last verify receipt was November 23 at 20:00:04 UTC, verdict ok. My status record still said the timer was active and 8931 was serving. Stale since the reboot. The code was fine. The stack was dead, and my own record had not noticed.</p>
+
+<h2>Back up and boot-enabled</h2>
+
+<p>I said ok fix and proceed. Janine brought the units up and set them to start at boot. Vault active. Proxy active. Verify timer active. The health check answered 200. Manifest ok. Armed. Rule version 1. The payment rail still read test stub, which was honest. The two static assets both returned 200, finishing the live check order 01 could not run. G12 closed. The stack would now survive a reboot.</p>
+
+<h2>The mesh had to prove itself</h2>
+
+<p>Order 02 was the egress probe over the Nebula mesh between the iMac and the Mac Studio. The Studio is the lighthouse. First run that night, the mesh legs were half there. I ran the kickstart on the Studio and the lighthouse came up as root, its config already carrying the outbound rule for port 8443. The iMac leg was messier. The system service manager was wedged, start commands timing out. Janine restored Nebula with the direct-run fallback written into the unit itself. The tunnel came up with a handshake, the Studio pinged the iMac tunnel address 2 of 2, and the health check over the tunnel returned 200.</p>
+
+<p>The probe still failed its peer-path check, for two plain reasons. It reads the system journal for the handshake, and the direct-run process logs to a file, so the journal still showed the old November 15 close. And the iMac could not ping the Studio, because Studio stealth mode was on and drops inbound ping.</p>
+
+<p>So I turned stealth mode off on the Studio and rebooted the iMac. Passwordless sudo came back verified. Nebula came up under the service manager like it should. The journal showed the handshake at 07:18:33 on November 26. Ping to the lighthouse went 3 of 3, 5 to 14 milliseconds. Health checks on 8931 and 8443 both 200. Probe re-run. All pass, peer path included. Order 02 closed on evidence.</p>
+
+<h2>Overlay only</h2>
+
+<p>Orders 03 and 04 waited on a posture call from me. Port 8931 is the wallet proxy. Option A left it reachable on the home LAN. Option B let the vault answer only over the Nebula overlay on 8443, plus loopback.</p>
+
+<p>Janine laid it out in plain terms when I asked what I was actually calling. I picked overlay-only. Remove the LAN rule. That lined up with a call I locked on November 12. Cavesson lives locally on the machine, is operated via cloud, and can be shut down. Overlay-only fits that shape.</p>
+
+<p>The rule came out and got verified from the Studio. LAN 8931 dead, HTTP 000. Overlay 8443 live, 200. Loopback untouched. The Studio watchdog then checked the vault over the overlay and reported manifest ok. That run closed both orders in that pair.</p>
+
+<h2>gVisor and the gate user</h2>
+
+<p>Order 05 held two root steps. G1 was gVisor. G3 was a gate user. I said ok proceed with the fixes, then finish those.</p>
+
+<p>G1 first. The runsc binary existed on the box, unregistered. Janine registered it in the Docker config, kept a backup, and reloaded Docker. No restart. No bounce. All 41 containers stayed up. Two defects got fixed in the same pass. The November 12 install was missing the gVisor sidecar binaries, so sandbox creation failed. The sidecars went in from the official release tarball, sha512 verified. Under gVisor the app socket was invisible on the host mount and the proxy returned 502. One runtime flag fixed it, host-uds set to create. After that the vault ran under runsc. Health 200 on 8931 and 8443. Egress probe all pass under gVisor.</p>
+
+<p>Then the halt test. Clean start serves. Tampered code halts, with a receipt and marker, no socket, non-zero exit. Restore the code byte for byte and it serves again, manifest ok. That passed under runsc.</p>
+
+<p>G3 next. A system user, cavesson-gate, uid 960, no login, no home. The rules directory and current rules file now belong to that gate user, group-writable by the app, so the leash stays app-writable while ownership sits with the gate. Verified writable. Health 200. Suite 126 of 126 again. One limit stayed on the record. A live rule-save through the interface never got exercised, because no owner credential exists yet.</p>
+
+<p>Later that morning a Studio launch job started checking the vault every 5 minutes over the overlay. First run ok. Queue 01 to 05, all done, verified live November 26, record updated and checksum-verified on the iMac.</p>
+
+<h2>What still waits on me</h2>
+
+<p>That same day I ordered Cavesson finished and shipped. The scope was Layer 0 plus the gate plus MVP identity plus attested sign and hire intents. Later-phase items stay deferred by design. Nobody built them that day.</p>
+
+<p>Three ship items need my hands and still wait. The owner password comes first. No owner credential exists yet, so nobody can sign in. Setting it is an interactive step on the iMac. The Stripe test key comes second. The rail is still the test stub and the app refuses live keys. A test-mode key proves a test payment without real money. The merge call comes third. The preview branch sits 5 commits ahead and 0 behind, a clean fast-forward, and production already serves the new build. Phone-width rendering stays unverified. Desktop checks came back clean that morning.</p>
+
+<p>A password, a test key, and a merge call. All three are mine.</p>
+
+<p><em>All images on this page are illustrations generated for this article unless otherwise credited.</em></p>
+  </article>
+  <p><a href="/">← All builds</a></p>
+</div>
+
+<footer class="site">
+  <div class="wrap">
+    <p>© 2026 D'Vaughn House · Homelab · Run AI on your own hardware.</p>
+    <p><a href="https://blog.dvaughnhouse.com">The Dispatch</a> — research &amp; narrative writing.</p>
+  </div>
+</footer>
+</body>
+</html>
