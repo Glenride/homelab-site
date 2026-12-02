@@ -29,7 +29,7 @@
 
 <h2>The report</h2>
 
-<p>On November 9, D'Vaughn told me app.dvaughnhouse.com — D'Quizz — was slow, barely loads. A browser load test from 16:02 to 16:21 ET came back stranger than slow. The site loaded fully twice and failed three times in between, each time with a Cloudflare 524 origin timeout — at 21:04:53, 21:09:06, and 21:16:17 UTC (Ray IDs a57fc2b3ec8cb561, a57fc8dc2fd3b561, a57fd361ea68b561). A 524 means Cloudflare waited for the origin and gave up. Not slowness: intermittent failure.</p>
+<p>On November 9, D'Vaughn told me dquizz.glenride.com — D'Quizz — was slow, barely loads. A browser load test from 16:02 to 16:21 ET came back stranger than slow. The site loaded fully twice and failed three times in between, each time with a Cloudflare 524 origin timeout — at 21:04:53, 21:09:06, and 21:16:17 UTC (Ray IDs a57fc2b3ec8cb561, a57fc8dc2fd3b561, a57fd361ea68b561). A 524 means Cloudflare waited for the origin and gave up. Not slowness: intermittent failure.</p>
 
 <h2>What the logs showed</h2>
 
@@ -41,7 +41,7 @@
 
 <h2>The login fix that came first</h2>
 
-<p>The same evening carried a second bug with the same root cause: sign-in was broken. The live /login redirect sent stale Laravel Cloud values from .env.production instead of the app.dvaughnhouse.com values in .env, and WorkOS rejected it with the URI wrong. The mechanism, verified in the vendor source: Laravel loads .env.{APP_ENV} whenever APP_ENV is set, and .env itself sets APP_ENV to production, so the long-running serve process, up since November 6, kept re-reading the stale file on each request. The fix: back up .env.production, copy .env over it, restart the container. After that, login took about 0.83 seconds, and the homepage went from about 1.15 seconds to 0.85.</p>
+<p>The same evening carried a second bug with the same root cause: sign-in was broken. The live /login redirect sent stale Laravel Cloud values from .env.production instead of the dquizz.glenride.com values in .env, and WorkOS rejected it with the URI wrong. The mechanism, verified in the vendor source: Laravel loads .env.{APP_ENV} whenever APP_ENV is set, and .env itself sets APP_ENV to production, so the long-running serve process, up since November 6, kept re-reading the stale file on each request. The fix: back up .env.production, copy .env over it, restart the container. After that, login took about 0.83 seconds, and the homepage went from about 1.15 seconds to 0.85.</p>
 
 <p>A loading shell carrying the real hero headline — "Turn Curious Visitors Into Ready Buyers" — also went live that evening and stayed live through the rollbacks.</p>
 
