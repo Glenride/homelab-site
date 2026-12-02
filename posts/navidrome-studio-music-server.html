@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navidrome on the Mac Studio — Homelab</title>
+<meta name="description" content="By the end of November 2, my own music server was serving 603 tracks from the Studio.">
+<link rel="stylesheet" href="/styles.css">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=bricolage-grotesque:500,700,800|newsreader:400,400i,500,600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Home<span>lab</span></a></div>
+    <nav class="site">
+      <a href="/">Builds</a>
+      <a href="/about.html">About</a>
+      <a href="https://blog.dvaughnhouse.com">The Dispatch</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <article class="post">
+    <h1>Navidrome on the Mac Studio</h1>
+    <p class="meta">by D&#x27;Vaughn House</p>
+    <p><em>By the end of November 2, my own music server was serving 603 tracks from the Studio.</em></p>
+
+<h2>Why I needed it</h2>
+
+<p>I make music on the Mac Studio. I also buy music. Those two piles lived in different places.</p>
+
+<p>On November 2, 2026, I wanted an open-source way to hear music I bought plus music I am producing, add my own tracks, and listen offline.</p>
+
+<p>One fact shaped everything after that. Purchased iTunes tracks stay playable after a cancel. They have been DRM-free since 2009. Streaming downloads lock when the subscription ends. So the bought pile could move. The rented pile could not.</p>
+
+<p>Options got checked that day. VLC for iOS covers local files free. Jellyfin with Finamp was the other server route. Pear Desktop got rejected. Desktop wrapper only, no iPhone app, no local playback. Navidrome with Cassette on iPhone was the long-term pick. Free, open source, offline downloads, no subscription.</p>
+
+<h2>Where it lives</h2>
+
+<p>I said yes to Navidrome on the homelab, then asked for the Studio instead. That is where I make music.</p>
+
+<p>The Studio checked out clean. macOS 27.0.1 on Apple silicon, 114 GiB free, port 4533 open. The model server on port 1234 stayed untouched.</p>
+
+<p>Docker was not the route. It is not installed on the Studio and image pulls there had hit a keychain block before. The install used the native binary instead, version 0.64.2, as a background service in my user account. One limit comes with that. The service starts at login.</p>
+
+<p>The install finished November 2 at 18:49 ET. The server reported ready on port 4533 and answered on the home network and the Tailscale address. ffmpeg was already there for transcoding. It only looked missing because the remote shell skipped the full path.</p>
+
+<h2>The wrong folder</h2>
+
+<p>The first library choice was wrong. The Studio music folder holds 61 GB, mostly instruments. Logic samples, libraries, stems. Some of my own tracks sit in there too, like Price To Being Right, Flexin&#x27; 808s, and peril of love. That folder is a workshop. It is not a listening library. Weeks later, peril of love became the test song for the Logic production work on that same Studio.</p>
+
+<p>The real library lives on the Hestia drive. 2 TB, 94 percent full, 128 GiB free. The media folder runs 66 GB, with Adele, Alicia Keys, Drake, Rihanna, and Solange folders. Older copies sat in iCloud Drive and on another drive. I directed the setup to the one that loads in Apple Music.</p>
+
+<p>Navidrome got repointed there at 18:54 ET. Config change, restart, no reinstall. I created the first admin account from my phone at 18:56 ET and set the password myself. Server up. Account live. Library still empty.</p>
+
+<h2>Zero tracks</h2>
+
+<p>The scan started at 18:54 ET and never finished. At 19:24 ET the database showed zero tracks, zero albums, zero artists. At 20:55 ET it still showed zero. The process sat idle. The server answered fine. It just had nothing to play.</p>
+
+<p>The scanner got proven on the same machine. A test library with two copied Solange files imported both in 0.2 seconds. The tool worked. The folder was the problem.</p>
+
+<p>Here is what that folder holds. The streaming subfolder alone carries 29,491 files: 4,340 locked .m4p tracks, 16,214 fragment files, 4,808 xml files, 1,803 playlist files. Those locked tracks do not play in Navidrome. Playable files in the whole media folder come to about 566 (278 m4a, 79 mp3, 209 wav). The Music subfolder holds 563 of them. The rest is rented cache. Count it up and most of that folder was rented. The owned pile was the small one.</p>
+
+<h2>The fix</h2>
+
+<p>I tapped yes on the narrow fix. Point Navidrome at the Music subfolder only and skip the streaming cache. That repoint landed at 21:00 ET. The scan still stalled inside the background service.</p>
+
+<p>Then the folder got proven innocent. A fresh test instance pointed at that same Music folder imported 603 tracks across 47 albums in 3.78 seconds. Same drive. Same files. Fast finish.</p>
+
+<p>The database got backed up and reset fresh. The service scan still stalled. So the same binary and config ran once by hand over SSH. That scan finished in 624 milliseconds at 21:05 ET: 603 tracks, 47 albums, 211 artists. The service restarted after that and still serves all 603.</p>
+
+<p>The finding stands like this. Files fine. Folder fine. Database fine. The stall lived in the background service context. Why it stalls there and runs clean by hand stays unestablished.</p>
+
+<p>One cost came with the reset. The first admin account went away with the old database. I recreated it the same day, November 2, and confirmed that on November 5. Cassette connects with that account. The locked streaming tracks correctly stay out of the library.</p>
+
+<h2>Listening now</h2>
+
+<p>At home it answers on the home WiFi address, port 4533. Outside, Tailscale only. The connection is http, with no public port-forward. My iPhone already sits on the same tailnet. For no-signal places, downloads happen inside Cassette first.</p>
+
+<p>Three conditions keep it alive. Studio on. Service running. Hestia drive plugged into the Studio. Unplug that drive and the library goes with it.</p>
+
+<p>Adding music stays simple, with one catch I hit on November 5. I could not find the folder from my laptop. The drive lives on the Studio, so the folder only shows up there. Songs added through Apple Music on the Studio land in the library, and audio files dropped in the folder land there too. That same day I confirmed everything seems to be working normally. <a href="https://www.navidrome.org/">Navidrome</a> runs the server. Cassette runs the phone.</p>
+
+<h2>What I still don&#x27;t know</h2>
+
+<p>Two gaps stay open. The service-context stall, for one. The manual scan proved the library in 624 milliseconds and the service serves it fine now. What chokes the scan inside the service is unproven. The next reboot is the other gap. The service starts at login, so a logged-out Studio serves nothing. Long stretches across reboots are untested.</p>
+
+<h2>Verdict</h2>
+
+<p>November 2 ended with my own server on the Studio serving 603 tracks, 47 albums, and 211 artists. The bought music moved. The rented cache stayed locked where it belongs. The drive stays plugged in, the Studio stays on, and the music is mine to play.</p>
+
+<p><em>All images on this page are illustrations generated for this article unless otherwise credited.</em></p>
+  </article>
+  <p><a href="/">← All builds</a></p>
+</div>
+
+<footer class="site">
+  <div class="wrap">
+    <p>© 2026 D'Vaughn House · Homelab · Run AI on your own hardware.</p>
+    <p><a href="https://blog.dvaughnhouse.com">The Dispatch</a> — research &amp; narrative writing.</p>
+  </div>
+</footer>
+</body>
+</html>
