@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Nebula Mesh Passed. The Phone Test Never Ran. — Homelab</title>
+<meta name="description" content="On November 12 I sent Janine two repo links and zero words. Two weeks later the private path between my iMac and my Mac Studio passed the checks that ran. The one test that could still kill it never ran.">
+<link rel="stylesheet" href="/styles.css">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=bricolage-grotesque:500,700,800|newsreader:400,400i,500,600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Home<span>lab</span></a></div>
+    <nav class="site">
+      <a href="/">Builds</a>
+      <a href="/about.html">About</a>
+      <a href="https://blog.dvaughnhouse.com">The Dispatch</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <article class="post">
+    <h1>The Nebula Mesh Passed. The Phone Test Never Ran.</h1>
+    <p class="meta">by D&#x27;Vaughn House</p>
+    <p><em>On November 12 I sent Janine two repo links and zero words. Two weeks later the private path between my iMac and my Mac Studio passed the checks that ran. The one test that could still kill it never ran.</em></p>
+
+<p>Cavesson needed a private way to reach the iMac wallet and shut it down cold. The first design leaned on Tailscale. The commercial-use question showed up and my $0 rule did the rest. November 12, I dropped two links in chat, no explanation. <a href="https://github.com/netbirdio/netbird">NetBird</a> and <a href="https://github.com/slackhq/nebula">Nebula</a>. Two candidates to replace Tailscale in Cavesson.</p>
+<h2>Why Nebula won</h2>
+<p>The evaluation came back that evening. Nebula, with NetBird held as fallback. Nebula has no server stack for me to defend. The certificate authority key lives with me, never on a node. Shutdown needs no server alive. A blocked certificate gets refused by surviving machines. Tunnels tear down on reload. A kill switch that needs its target healthy is not a kill switch.</p>
+<p>Nebula is MIT licensed and costs zero dollars. No commercial-use flag over the design. NetBird won on hostile networks, with relay fallbacks when UDP is blocked, and on a one-call peer delete. At three or four machines, simpler won. I tapped Adopt Nebula at 6:13 PM ET that evening. Tailscale came out of the Cavesson design. NetBird stayed on the bench for exactly one test. If Nebula cannot reach the wallet from my phone on the networks I use, NetBird takes the job. Nebula has no TCP fallback. A UDP-blocked network just fails.</p>
+<h2>November 13. Nothing happens</h2>
+<p>The lighthouse went on the Studio. The wallet side went on the iMac. The Studio job read as missing. Wrong label. Wrong domain. It was registered the whole time. Inactive, because the file says do not run at load. By design. I ran the start command at the Studio and it printed nothing. I said nothing happens. Nothing happening was the success case. Lighthouse running as root. Handshake 12:11:28. Ping 2 of 2, about 5 milliseconds.</p>
+<p>Then the real test failed. Ping worked. TCP did not. The Studio could not reach the wallet port through the tunnel and the watchdog over the overlay reported down. Janine read both live configs and found it. The iMac allowed the traffic. The Studio allowed ping out only. Everything else dropped by default. One rule went in at 12:38. TCP to the wallet, allowed out. The config tested clean. The running daemon held the old config. Reloading needed my Studio sudo.</p>
+<h2>The unit said dead. The process said otherwise</h2>
+<p>On November 14 the iMac side came up as a direct process. Tunnel interface up, handshake complete, proxy bound on the overlay, ping 3 of 3 from the Studio. On November 15 a memory audit read the systemd unit, saw disabled and inactive, and called the mesh down. The process was running outside the unit. Janine checked process, interface, and listener and withdrew the flag that day. A unit state never settles a mesh question. Check process, interface, listener.</p>
+<p>By November 17 the peer path was down for real. Ping to the lighthouse came back 100 percent loss. The egress probe was rewritten November 15 so its hard check proved the tunnel. The old version asked the machine to talk to itself. The new hard check wants a journal handshake plus a ping that round-trips to the lighthouse. The old self-check survives as a local bind check. The work order stayed blocked. The November 13 Studio reload was still the owed step under all of it.</p>
+<h2>November 26. Two fixes and a reboot</h2>
+<p>The stack went down with the November 23 reboot. Nothing was boot-enabled yet. On November 26 I kicked the Studio lighthouse up myself. Its config already carried the November 13 rule. The iMac side was uglier. The system manager was wedged. Start commands timed out. Sessions ran 50 to 100 seconds and broke. So Nebula came back the documented stopgap way. Direct run. Handshake received. Tunnel interface up. A firewall rule went in for the wallet port on the tunnel interface. Ping 2 of 2 from the Studio. The health check answered 200 over the tunnel.</p>
+<p>The probe still failed its hard check, for two reasons. The probe reads the systemd journal for the handshake. A direct run logs to a file. The journal showed a stale close from November 15. And ping from the iMac to the Studio died at 100 percent loss. The Studio firewall had stealth mode on, dropping the echo before Nebula saw it. The tunnel worked. The proof did not. Nobody marked the order passed. Working traffic and a passing check are two different claims.</p>
+<p>I turned stealth mode off on the Studio and rebooted the iMac. Nebula came back active under systemd. Handshake in the journal at 7:18:33 AM ET. Ping to the lighthouse 3 of 3, 5 to 14 milliseconds. Wallet, proxy, verify timer active. Both health ports answering 200. The egress probe ran clean. Every check passed, including the peer path. The order closed. Later that day, overlay only. The LAN rule that let the Studio reach the wallet directly came out, with the LAN path verified dead.</p>
+<h2>Where it stands</h2>
+<p>The last full verification on record is November 26. Handshake in the journal, ping to the lighthouse 3 of 3, health checks over the tunnel with the Studio watchdog passing, probe all-pass. The egress probe ran again on December 1, after the egress fence went in, and read all pass. I have no later record of all four together, so I am not going to tell you the mesh is up right this second. It was proven up November 26. The queue behind it finished that day.</p>
+<p>The phone test never ran. Nebula reaching the wallet from my phone on networks I use. Written November 12 as the thing that flips this decision to NetBird. Procedure exists. Nobody ran it. The fallback is still armed. I proved Nebula between two machines on my own network. I have not proven it from my pocket.</p>
+<p>Cavesson still waits on my hands. Layer 0 finished December 1. The owner password seed is gone, replaced by a passkey. The build finished live that evening, 138 of 138 tests passing. The old password sign-in route answers not found. I enrolled my passkey December 2 over localhost, one on record, first-run enrollment closed. Jewel and Cavesson ran live end to end that day. Phase B built ten tools. A Stripe test key. A merge call. The mesh is not the blocker anymore. Now it is a tunnel proven November 26. Public door public. Private path private. A kill switch that needs nobody's permission. The rest is mine.</p>
+<p><em>All images on this page are illustrations generated for this article unless otherwise credited.</em></p>
+  </article>
+  <p><a href="/">← All builds</a></p>
+</div>
+
+<footer class="site">
+  <div class="wrap">
+    <p>© 2026 D'Vaughn House · Homelab · Run AI on your own hardware.</p>
+    <p><a href="https://blog.dvaughnhouse.com">The Dispatch</a> — research &amp; narrative writing.</p>
+  </div>
+</footer>
+</body>
+</html>
