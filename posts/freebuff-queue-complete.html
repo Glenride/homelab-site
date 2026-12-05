@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Queue That Refuses to Skip Ahead — Homelab</title>
+<meta name="description" content="Five work orders sat in a file on my iMac for eleven days. The rule was simple. Work them in order. Stop at the first blocked one. On November 26 the whole queue ran to done, and the last order closed the same morning.">
+<link rel="stylesheet" href="/styles.css">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=bricolage-grotesque:500,700,800|newsreader:400,400i,500,600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Home<span>lab</span></a></div>
+    <nav class="site">
+      <a href="/">Builds</a>
+      <a href="/about.html">About</a>
+      <a href="https://blog.dvaughnhouse.com">The Dispatch</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <article class="post">
+    <h1>The Queue That Refuses to Skip Ahead</h1>
+    <p class="meta">by D&#x27;Vaughn House</p>
+    <p><em>Five work orders sat in a file on my iMac for eleven days. The rule was simple. Work them in order. Stop at the first blocked one. On November 26 the whole queue ran to done, and the last order closed the same morning.</em></p>
+<p>Freebuff is my interactive coding agent on the iMac. I installed it November 10, 2026. Version 0.2.36. It runs in a window on the machine, and it only runs interactively. There is no headless mode. That one fact shapes everything about how the work gets to it.</p>
+<p>Orders arrive as text. Janine stages them as files, and I paste the line into the Freebuff window myself. Window focus cannot be switched remotely on the iMac. If the wrong window is focused, the paste goes to the wrong place, so the order waits. On November 10 a staged verify order never got pasted at all because a different app window had focus. Small fact. Real constraint.</p>
+<h2>How the queue is set up</h2>
+<p>The Cavesson queue got staged November 15, 2026. Five orders. A readme at the top said read the context file first, then read the order. If the context file and an order disagree, the order wins for that job only, and the report has to say so. My word wins over both.</p>
+<p>The queue rules were strict on purpose. Work 01, then 02, then 03, in order. At the first blocked item, stop and report which unblock step is still owed. Do not skip ahead past a blocked item to find runnable work. Do not invent work to fill the queue. If a premise in an order does not reproduce, stop and report that.</p>
+<p>The safety lines were just as plain. The Cavesson vault is not a git repository, so no commits and no pushes and no deploys come out of any order in this queue. No sudo in any order. No firewall changes. No daemon config edits. No unit enables. Those are owner steps. They get listed as blockers, and Freebuff never runs them. Nothing counts as done on Freebuff's say so either. Janine re-verifies every order independently first. Files changed. Commands run. Output. Verify by running, never by reading.</p>
+<h2>Eleven days of blocked</h2>
+<p>On November 17 the orders got delivered clean. Runnable right then were order 01, the post-G30 record verification, plus a separate site track order for the Cavesson preview fixes. Orders 02 and 03 were blocked on the mesh. Order 04 was blocked on my LAN posture decision. Order 05 was blocked on owner sudo steps.</p>
+<p>That same day the Freebuff session timed out mid-run. Five minute model timeout, no data received. Neither order 01 nor the site order finished. No report came back. Janine checked live and nothing had changed anywhere. The vault had zero non-data files modified since 16:00. The record files still sat at November 15. The queue files were checksum unchanged.</p>
+<p>So the queue did the honest thing. It sat. Order 01 was runnable and the rest were blocked on facts, and the rule said stop at the first blocked item and report. The mesh was down. The posture call was mine. The sudo steps were mine. A queue that skips ahead to look busy would have hidden all three of those facts from me. This one just waited, which is the whole point.</p>
+<h2>November 26, order 01 runs</h2>
+<p>November 26 at about 01:10 in the morning I tapped run order 01 now. Freebuff is interactive only and its window focus cannot be switched remotely, so Janine ran the order directly over SSH on my tap. Read-only. No edits. The paste line still stood if I wanted Freebuff's own run.</p>
+<p>The code side came back clean. Suite 126 of 126 passing in 23.052 seconds. Four closed gaps checked out in code and files.</p>
+<p>The live side told another story. The health check returned 000. Every Cavesson unit sat inactive, down since the iMac rebooted November 23 at about 15:16. The units were never set to come back at boot. My status record still said the timer was active. Stale since the reboot. That drift is exactly what a read-only verification order is for. It does not fix anything. It tells you the truth about what is actually running.</p>
+<p>I said ok fix and proceed. The stack came back up and got set to start at boot. Health check 200. That closed the boot gap and finished the live check order 01 could not run while the proxy was down.</p>
+<h2>The rest of the queue, same day</h2>
+<p>Order 02 was the egress probe over the Nebula mesh between the iMac and the Mac Studio. It stayed blocked until the mesh legs were real. I ran the kickstart on the Studio. I turned stealth mode off and rebooted the iMac. After that the tunnel came up under the service manager, the handshake showed in the journal at 07:18:33 on November 26, and the probe passed every check including the peer path. Order 02 closed on evidence.</p>
+<p>Orders 03 and 04 waited on a posture call from me. I picked overlay-only. The LAN rule came out and got verified dead from the Studio while the overlay path stayed live. The watchdog check over the overlay passed, and that one run closed both orders in the pair.</p>
+<p>Order 05 held the two root steps, gVisor registration and the gate user. I said ok proceed with the fixes, then finish those. The runtime got registered with a reload and no container bounce. Two install defects got fixed in the same pass. The vault ran under gVisor with the egress probe and the halt test passing. The gate user went in with the ownership split, and the suite came back 126 of 126 again.</p>
+<p>Later that morning the record got brought current on the iMac and checksum verified. Gaps closed with dated evidence. The queue readme marked orders 01 to 05 done. A Studio watchdog job started checking the vault every five minutes over the overlay, and its first run came back ok.</p>
+<h2>What the queue actually proved</h2>
+<p>The queue never made the work faster. What it did was keep the work honest. Blocked stayed blocked, in writing, with the unblock step named. Owner steps stayed owner steps. The November 17 timeout changed nothing and the record said so the same day. The November 26 run found a dead stack hiding behind a stale status line, and it found it because order 01 was read-only and ran first.</p>
+<p>I keep coming back to the stop rule. Stop at the first blocked item. Report which step is owed. Do not invent work. For a one-Human operation with agents doing real work on real machines, that rule is worth more than speed. It means when the queue says done, done means verified live, and when it says blocked, the blocker has a name on it.</p>
+<p>Queue 01 to 05. All done November 26, 2026. The system worked the way it was written.</p>
+<p><em>All images on this page are illustrations generated for this article unless otherwise credited.</em></p>
+  </article>
+  <p><a href="/">← All builds</a></p>
+</div>
+
+<footer class="site">
+  <div class="wrap">
+    <p>© 2026 D'Vaughn House · Homelab · Run AI on your own hardware.</p>
+    <p><a href="https://blog.dvaughnhouse.com">The Dispatch</a> — research &amp; narrative writing.</p>
+  </div>
+</footer>
+</body>
+</html>
